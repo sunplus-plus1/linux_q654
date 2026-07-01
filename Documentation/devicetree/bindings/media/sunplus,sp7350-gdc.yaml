@@ -1,97 +1,87 @@
-# SPDX-License-Identifier: GPL-2.0
+# SPDX-License-Identifier: (GPL-2.0 OR BSD-2-Clause)
 %YAML 1.2
 ---
 $id: http://devicetree.org/schemas/media/sunplus,sp7350-gdc.yaml#
 $schema: http://devicetree.org/meta-schemas/core.yaml#
 
-title: Sunplus Geometric Distortion Correction driver(GDC)
-
-description:
-  GDC is a highly configurable Geometrical Distortion Correction engine, 
-  capable of performing up to four simultaneous geometric warp functions, 
-  each displayed in a sub-window, at video resolutions up to 4K UHD. 
-  GDC engine is suitable for video surveillance, fisheye correction, 
-  automotive reversing cameras, and panoramic correction and dome cameras.
+title: Sunplus SP7350 GDC (Geometric Data Correction) Driver
 
 maintainers:
   - YuBo Leng <yb.leng@sunmedia.com.cn>
+
+description: |
+  The Sunplus SP7350 GDC is a hardware engine for geometric data
+  correction, supporting image format conversion, scaling, rotation,
+  and dewarping. It operates as a V4L2 mem2mem device using the
+  multi-planar API (MPLANE).
 
 properties:
   compatible:
     const: sunplus,sp7350-gdc
 
   reg:
-    description: | 
-        Base address and length of the GDC registers.
-    maxItems: 2
-    
-  memory-region:    
     maxItems: 1
-    
+    description: GDC register address space
+
   interrupts:
-    description: | 
-        Indicate that GDC finished processing the frame and in IDLE state.
     maxItems: 1
+    description: GDC frame processing completion interrupt
 
   clocks:
     maxItems: 3
+    description: |
+      Three clocks required by the GDC engine:
+      - top: top-level clock gate
+      - gdc: GDC core clock
+      - axi: AXI bus clock for DMA transfers
 
   clock-names:
     items:
-      - const: sys
+      - const: top
+      - const: gdc
       - const: axi
-      - const: apb
 
   resets:
     maxItems: 3
+    description: |
+      Three reset controllers required by the GDC engine:
+      - top: top-level reset
+      - gdc: GDC core reset
+      - axi: AXI bus reset
 
   reset-names:
     items:
-      - const: sys
+      - const: top
+      - const: gdc
       - const: axi
-      - const: apb
-      
-  sunplus,max-config-size:
-    description: | 
-        The size(in byte) of internal buffer which is for binary configuration data.
-        The size must be aligned to 4-byte.   
+
+  sunplus,node-number:
     $ref: /schemas/types.yaml#/definitions/uint32
-    
-  sunplus,devnode-number:
-    description: | 
-        The device node number which is used while registering v4l2 video device.
-        If this property is omitted, driver will use the default value(-1).
-    $ref: /schemas/types.yaml#/definitions/uint32
-    
+    description: |
+      Video device node number. If not specified, the kernel will
+      assign one automatically.
+
 required:
   - compatible
   - reg
-  - memory-region
   - interrupts
   - clocks
   - clock-names
   - resets
   - reset-names
-  - sunplus,max-config-size
 
 additionalProperties: false
 
 examples:
   - |
-    #include <dt-bindings/interrupt-controller/irq.h>
-    #include <dt-bindings/interrupt-controller/arm-gic.h>
-    #include <dt-bindings/clock/sp-sp7350.h>
-    #include <dt-bindings/reset/sp-sp7350.h>
-    gdc: gdc@f8c09000 {
+    gdc: gdc@9c004a00 {
         compatible = "sunplus,sp7350-gdc";
-        reg = <0x0 0xf8c09000 0x0 0xff>;
-        memory-region = <&gdc_reserve>;
-        interrupt-parent = <&gic>;
-        interrupts = <GIC_SPI 108 IRQ_TYPE_EDGE_RISING>;
-        clocks = <&clkc VCL>, <&clkc VCL5>, <&clkc VCL3>;
-        clock-names = "sys", "axi", "apb";
-        resets = <&rstc RST_VCL>, <&rstc RST_VCL5>, <&rstc RST_VCL3>;
-        reset-names = "sys", "axi", "apb";
-        sunplus,max-config-size = <0x100000>;
-        sunplus,devnode-number = <96>;
+        reg = <0x9c004a00 0x80>;
+        interrupt-parent = <&intc>;
+        interrupts = <GIC_SPI 53 IRQ_TYPE_EDGE_RISING>;
+        clocks = <&clk_top>, <&clk_gdc>, <&clk_axi>;
+        clock-names = "top", "gdc", "axi";
+        resets = <&rst_top>, <&rst_gdc>, <&rst_axi>;
+        reset-names = "top", "gdc", "axi";
+        sunplus,node-number = <0>;
     };

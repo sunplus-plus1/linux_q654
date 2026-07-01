@@ -224,12 +224,13 @@
 			reusable;
 		};
 
-		/* gdc reserve memory 0x98000000~0x9fffffff, total 128M */
-		gdc_reserve: gdc@98000000 {
+		/* cma space 0x99000000~0xa1ffffff, total 128M */
+		cma {
 			compatible = "shared-dma-pool";
-			reg = <0x0 0x98000000 0x0 0x8000000>;
-			reusable;
-		};
+			reg = <0x0 0x9c000000 0x0 0x10000000>;
+			linux,cma-default;
+	        reusable;
+	    };
 
 		/* CM4 reserve memory: 0xfa240000 ~ 0xfa29ffff, total 384K */
 		rproc0runaddr: cm4runaddr@fa240000 {
@@ -3275,7 +3276,6 @@
 };
 
 &gdc {
-	memory-region = <&gdc_reserve>;
 	iso-supply = <&gdc_video_isp_iso>;
 	power-supply = <&gdc_video_isp_0v8>;
 };

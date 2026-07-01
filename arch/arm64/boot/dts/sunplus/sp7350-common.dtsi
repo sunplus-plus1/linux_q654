@@ -1529,12 +1529,11 @@
 		reg = <0x0 0xf8c09000 0x0 0xff>;
 		interrupt-parent = <&gic>;
 		interrupts = <GIC_SPI 108 IRQ_TYPE_EDGE_RISING>;
-		clocks = <&clkc VCL>, <&clkc VCL5>, <&clkc VCL3>;
-		clock-names = "sys", "axi", "apb";
-		resets = <&rstc RST_VCL>, <&rstc RST_VCL5>, <&rstc RST_VCL3>;
-		reset-names = "sys", "axi", "apb";
-		sunplus,max-config-size = <0x100000>;
-		sunplus,devnode-number = <103>;
+		clocks = <&clkc VCL>, <&clkc VCL3>, <&clkc VCL5>;
+		clock-names = "top", "gdc", "axi";
+		resets = <&rstc RST_VCL>, <&rstc RST_VCL3>, <&rstc RST_VCL5>;
+		reset-names = "top", "gdc", "axi";
+		sunplus,node-number = <104>;
 	};
 
 	dummymaster: dm@f8000700 {
