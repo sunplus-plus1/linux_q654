@@ -143,6 +143,14 @@
 			reg = <0x0 0xfa240000 0x0 0x60000>;
 			no-map;
 		};
+
+		/* cma space 0x99000000~0xa1ffffff, total 128M */
+		cma {
+			compatible = "shared-dma-pool";
+			reg = <0x0 0x9c000000 0x0 0x10000000>;
+			linux,cma-default;
+	        reusable;
+	    };
 	};
 
 	clocks {
