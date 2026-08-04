@@ -504,8 +504,9 @@ static void sp7350_mipitx_phy_init(struct sp7350_dsi_host *sp_dsi_host)
 	SP7350_DSI_HOST_WRITE(MIPITX_FORMAT_CTRL, value);
 
 	//PHY Reset(back to normal mode)
+	//G205.6.bit2: 0=Rising, 1=Falling. Use Falling edge for better timing
 	value = SP7350_DSI_HOST_READ(MIPITX_ANALOG_CTRL2);
-	value |= SP7350_MIPITX_NORMAL;
+	value |= SP7350_MIPITX_NORMAL | SP7350_MIPITX_MIPI_PHY_CLK_EDGE_SEL(SP7350_MIPITX_FALLING);
 	SP7350_DSI_HOST_WRITE(MIPITX_ANALOG_CTRL2, value);
 
 }
