@@ -32,3 +32,16 @@ config DRM_PANEL_SP7350_SIMPLE_DSI
 	  a GPIO to be powered up. Optionally a backlight can be attached so
 	  that it can be automatically turned off when the panel goes into a
 	  low power state.
+
+config DRM_SP7350_DISP_DEBUG
+	bool "External Debug Support"
+	depends on DRM_SP7350
+	help
+	  Say Y here, if you want to have debug support.
+	  Debug function is reserved for display further check.
+	  echo "dispmon <cmd>" > /proc/disp_mon
+	  can drive the display hardware validation test hooks.
+
+	  WARNING: this exposes raw display/DSI/MIPITX register writes that
+	  can corrupt the panel output or damage the display hardware. Do not
+	  enable this on any production/shipped build.

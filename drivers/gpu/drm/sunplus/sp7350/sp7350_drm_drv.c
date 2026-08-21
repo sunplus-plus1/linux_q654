@@ -40,8 +40,13 @@
 
 #include "sp7350_drm_kms.h"
 #include "sp7350_drm_fbdev.h"
+#include "sp7350_drm_debugfs.h"
 
 #include <linux/dma-mapping.h>
+
+#if defined(CONFIG_DRM_SP7350_DISP_DEBUG)
+struct proc_dir_entry *sp7350_disp_mon_entry;
+#endif
 
 /* -----------------------------------------------------------------------------
  * Hardware initialization
@@ -175,6 +180,15 @@ static int sp7350_drm_bind(struct device *dev)
 		}
 	}
 
+#if defined(CONFIG_DRM_SP7350_DISP_DEBUG)
+	/*
+	 * Register the HW validation context. The crtc component has set
+	 * sp_dev->crtc_regs during component_bind_all() above, so the
+	 * debug/test hooks can access the display register block.
+	 */
+	sp7350_hw_validation_register(drm);
+#endif
+
 	//DRM_DEV_DEBUG_DRIVER(dev, "drm_fb_helper_remove_conflicting_framebuffers\n");
 	//drm_fb_helper_remove_conflicting_framebuffers(NULL, "sp7350drmfb", false);
 
@@ -227,6 +241,10 @@ static void sp7350_drm_unbind(struct device *dev)
 	struct drm_device *drm = dev_get_drvdata(dev);
 
 
+#if defined(CONFIG_DRM_SP7350_DISP_DEBUG)
+	sp7350_hw_validation_unregister(drm);
+#endif
+
 	drm_dev_unregister(drm);
 
 	drm_kms_helper_poll_fini(drm);
@@ -271,11 +289,24 @@ static int sp7350_drm_probe(struct platform_device *pdev)
 		put_device(p);
 	}
 
+#if defined(CONFIG_DRM_SP7350_DISP_DEBUG)
+	/*
+	 * Create the /proc/disp_mon debug interface.
+	 */
+	sp7350_disp_mon_entry = proc_create(SP7350_MON_PROC_NAME, 0444, NULL,
+					    &sp_disp_mon_proc_ops);
+#endif
+
 	return component_master_add_with_match(dev, &sp7350_drm_ops, match);
 }
 
 static int sp7350_drm_remove(struct platform_device *pdev)
 {
+#if defined(CONFIG_DRM_SP7350_DISP_DEBUG)
+	if (sp7350_disp_mon_entry)
+		remove_proc_entry(SP7350_MON_PROC_NAME, NULL);
+#endif
+
 	component_master_del(&pdev->dev, &sp7350_drm_ops);
 
 	return 0;

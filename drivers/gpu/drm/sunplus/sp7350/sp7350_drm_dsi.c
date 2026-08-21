@@ -28,6 +28,8 @@
 #include <drm/drm_print.h>
 #include <drm/drm_panel.h>
 #include <drm/drm_probe_helper.h>
+
+#include "sp7350_drm_debugfs.h"
 #include <drm/drm_simple_kms_helper.h>
 
 #include "sp7350_drm_drv.h"
@@ -386,6 +388,26 @@ struct sp7350_dsi_host {
 
 #define SP7350_DSI_PLLH_READ(offset) readl(sp_dsi_host->ao_moon3 + (offset))
 #define SP7350_DSI_PLLH_WRITE(offset, val) writel(val, sp_dsi_host->ao_moon3 + (offset))
+
+#if defined(CONFIG_DRM_SP7350_DISP_DEBUG)
+/*
+ * HW validation (debug) support. The disp_mon MIPITX dump functions need
+ * access to the DSI component's MIPITX register block and AO MOON3 block.
+ * These are exposed through CONFIG-guarded accessors so the normal DRM
+ * logic is untouched.
+ */
+static struct sp7350_dsi_host *sp7350_debug_dsi_host;
+
+void __iomem *sp7350_mipitx_debug_regs_get(struct drm_device *drm)
+{
+	return sp7350_debug_dsi_host ? sp7350_debug_dsi_host->regs : NULL;
+}
+
+void __iomem *sp7350_mipitx_debug_ao_moon3_get(struct drm_device *drm)
+{
+	return sp7350_debug_dsi_host ? sp7350_debug_dsi_host->ao_moon3 : NULL;
+}
+#endif
 
 #define sp7350_host_to_dsi(host) \
 	container_of(host, struct sp7350_dsi_host, dsi_host)
@@ -1510,6 +1532,10 @@ static int sp7350_dsi_bind(struct device *dev, struct device *master, void *data
 	sp_dsi_host->regset_g204.regs = sp_dsi_host_g0_regs;
 	sp_dsi_host->regset_g204.nregs = ARRAY_SIZE(sp_dsi_host_g0_regs);
 
+#if defined(CONFIG_DRM_SP7350_DISP_DEBUG)
+	sp7350_debug_dsi_host = sp_dsi_host;
+#endif
+
 	sp_dsi_host->regset_g205.base = sp_dsi_host->regs + (SP7350_REG_OFFSET_MIPITX_G205 << 7);
 	sp_dsi_host->regset_g205.regs = sp_dsi_host_g1_regs;
 	sp_dsi_host->regset_g205.nregs = ARRAY_SIZE(sp_dsi_host_g1_regs);
@@ -1622,6 +1648,10 @@ static void sp7350_dsi_unbind(struct device *dev, struct device *master,
 {
 	struct sp7350_dsi_host *sp_dsi_host = dev_get_drvdata(dev);
 
+
+#if defined(CONFIG_DRM_SP7350_DISP_DEBUG)
+	sp7350_debug_dsi_host = NULL;
+#endif
 
 	if (sp_dsi_host->bridge)
 		pm_runtime_disable(dev);

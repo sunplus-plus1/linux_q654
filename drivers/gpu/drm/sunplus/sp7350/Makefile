@@ -10,5 +10,6 @@ sp7350-drm-y := \
 sp7350-drm-$(CONFIG_DRM_PANEL_SP7350_SIMPLE_DSI) += sp7350_drm_dsi_panel_simple.o
 
 sp7350-drm-y += sp7350_drm_debugfs.o
+sp7350-drm-$(CONFIG_DRM_SP7350_DISP_DEBUG) += sp7350_drm_hw_validation.o
 
 obj-$(CONFIG_DRM_SP7350) += sp7350-drm.o
