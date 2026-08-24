@@ -241,6 +241,26 @@ void sp7350_mipitx_timing_get(void);
 void sp7350_mipitx_pllclk_dbg(void);
 void sp7350_mipitx_txpll_dbg(void);
 
+/*
+ * Snow SEED test support.
+ * sp7350_dmix_snow_seed_test() - run the seed repeatability / validity test.
+ *   test_mode: 0=repeatability, 1=seed validity.
+ *   seed1/seed2: SEED values for validity test; ignored for repeatability test.
+ *
+ * sp7350_crtc_debug_reinit() - re-init DMIX/TGEN/TCON after a block reset.
+ *   Called automatically after each RESET in the seed test.
+ *
+ * sp7350_crtc_debug_fs_hook_set() - register a per-field-start hook that
+ *   reads TCON_CHECKSUM and records the per-frame sequence.
+ *
+ * sp7350_dsi_debug_reset_dmix_tcon_tgen() - assert/deassert the block-level
+ *   resets of DMIX (rstc[1]), TCON (rstc[2]) and TGEN (rstc[3]).
+ */
+void sp7350_dmix_snow_seed_test(u32 seed1, u32 seed2, u32 test_mode);
+void sp7350_crtc_debug_reinit(struct drm_crtc *crtc);
+void sp7350_crtc_debug_fs_hook_set(void (*hook)(struct drm_crtc *crtc));
+void sp7350_dsi_debug_reset_dmix_tcon_tgen(int assert);
+
 #endif /* CONFIG_DRM_SP7350_DISP_DEBUG */
 
 #endif /* __SP7350_DRM_DEBUGFS_H__ */

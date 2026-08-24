@@ -15,10 +15,14 @@
 // and must not be part of a normal (non-debug) build.
 
 #include <linux/bitfield.h>
+#include <linux/compiler.h>
 #include <linux/delay.h>
 #include <linux/io.h>
 #include <linux/math.h>
 #include <linux/string.h>
+
+#include <drm/drm_crtc.h>
+#include <drm/drm_vblank.h>
 
 #include "sp7350_drm_drv.h"
 #include "sp7350_drm_regs.h"
@@ -2415,4 +2419,216 @@ void sp7350_mipitx_txpll_dbg(void)
 			  (FIELD_GET(GENMASK(5, 0), value2) + 1));
 	pr_info("    TXPLL ---- ---- --- , LPCDclk %03d.%02d MHz\n",
 		tmp_value2, (tmp_value3 - (tmp_value2 * 100)));
+}
+
+/* ------------------------------------------------------------------------
+ * Snow SEED test
+ *
+ * Background:
+ *   The DMIX PTG "snow" pattern is generated from an internal SEED LFSR.
+ *   The SEED advances every frame in a fixed order, so the TCON_CHECKSUM of
+ *   consecutive frames forms a deterministic sequence.  By resetting DMIX,
+ *   TCON and TGEN (RST_B 1=>0), the internal SEED is re-synchronised and the
+ *   checksum sequence restarts from the beginning.  Reading TCON_CHECKSUM in
+ *   the field-start IRQ then yields the per-frame checksum values in order.
+ *
+ * Test procedure (test_mode = 0, repeatability):
+ *   - DMIX/TCON/TGEN RESET
+ *   - re-init DMIX/TGEN/TCON registers (cleared by the reset)
+ *   - record first 5 TCON_CHECKSUM values in the field-start IRQ
+ *   - repeat a few times with the same SEED and check that the 5 recorded
+ *     checksum values are identical every time (proves the reset re-syncs
+ *     the SEED deterministically).
+ *
+ * Test procedure (test_mode = 1, seed validity):
+ *   - same as above, but write different SP7350_DMIX_PTG_SEED1/SEED2_SET
+ *     values before each run and compare the recorded checksum sequences.
+ *     Different sequences prove the SEED write takes effect.
+ *
+ * WARNING: this test is destructive to the running DRM pipeline.  DMIX/TCON/
+ * TGEN block resets clear all their registers and the re-init performed here
+ * only restores the minimum register set.  The DRM driver state (vblank etc.)
+ * may be left inconsistent afterwards; reboot or re-run the DRM mode set if
+ * the display no longer works after this test.
+ */
+
+#define SP7350_SNOW_SEED_FRAMES		5
+#define SP7350_SNOW_SEED_ROUNDS		3
+
+struct sp7350_snow_seed_test_ctx {
+	struct drm_crtc *crtc;
+	bool active;
+	int round;
+	int frame_idx;
+	u32 frames[SP7350_SNOW_SEED_ROUNDS][SP7350_SNOW_SEED_FRAMES];
+	u32 seed1[SP7350_SNOW_SEED_ROUNDS];
+	u32 seed2[SP7350_SNOW_SEED_ROUNDS];
+};
+
+static struct sp7350_snow_seed_test_ctx snow_seed_ctx;
+
+static void sp7350_snow_seed_fs_hook(struct drm_crtc *crtc)
+{
+	struct sp7350_snow_seed_test_ctx *ctx = &snow_seed_ctx;
+	void __iomem *base = hwv_base();
+
+	if (!READ_ONCE(ctx->active))
+		return;
+	if (ctx->round >= SP7350_SNOW_SEED_ROUNDS)
+		return;
+	if (!base || !crtc || crtc != ctx->crtc)
+		return;
+	smp_rmb();
+
+	ctx->frames[ctx->round][ctx->frame_idx] =
+		readl(base + TCON_CHECKSUM) & GENMASK(11, 0);
+	ctx->frame_idx++;
+
+	if (ctx->frame_idx >= SP7350_SNOW_SEED_FRAMES) {
+		WRITE_ONCE(ctx->active, false);
+		pr_info("  round %d done: seed1=%u seed2=%u\n",
+			ctx->round, ctx->seed1[ctx->round], ctx->seed2[ctx->round]);
+	}
+}
+
+void sp7350_dmix_snow_seed_test(u32 seed1, u32 seed2, u32 test_mode)
+{
+	struct sp7350_snow_seed_test_ctx *ctx = &snow_seed_ctx;
+	struct drm_crtc *crtc = NULL;
+	void __iomem *base = hwv_base();
+	u32 value;
+	int i, r;
+	int identical = 1;
+
+	if (!base)
+		return;
+
+	pr_info("snow seed test start: test_mode=%u seed1=0x%08x seed2=0x%08x\n",
+		test_mode, seed1, seed2);
+	pr_info("[WARN] destructive test: DMIX/TCON/TGEN will be reset, "
+		"DRM pipeline state may be broken afterwards.\n");
+
+	drm_for_each_crtc(crtc, &hw_validation_dev->base)
+		break;
+	if (!crtc) {
+		pr_err("snow seed test: no crtc found\n");
+		return;
+	}
+
+	/*
+	 * The field-start IRQ handler only invokes our hook while the DRM
+	 * vblank is enabled (sp_crtc->irq_hw_enabled).  Grab a vblank
+	 * reference so the hook fires even if no user-space client keeps
+	 * vblank enabled.
+	 */
+	if (drm_crtc_vblank_get(crtc)) {
+		pr_err("snow seed test: failed to enable vblank\n");
+		return;
+	}
+
+	ctx->crtc = crtc;
+	ctx->active = false;
+	memset(ctx->frames, 0, sizeof(ctx->frames));
+
+	/* register field-start hook */
+	sp7350_crtc_debug_fs_hook_set(sp7350_snow_seed_fs_hook);
+
+	for (r = 0; r < SP7350_SNOW_SEED_ROUNDS; r++) {
+		u32 seed1_val, seed2_val;
+
+		if (test_mode == 0) {
+			seed1_val = 0;
+			seed2_val = 0;
+		} else {
+			seed1_val = (r == 0) ? seed1 : (seed1 + 1 + r);
+			seed2_val = (r == 0) ? seed2 : (seed2 + 1 + r);
+		}
+
+		ctx->seed1[r] = seed1_val;
+		ctx->seed2[r] = seed2_val;
+
+		/*
+		 * DMIX/TCON/TGEN RST_B: 1=>0 (assert) then 0=>1 (deassert).
+		 * This re-synchronises the internal SEED generator.
+		 */
+		sp7350_dsi_debug_reset_dmix_tcon_tgen(1);
+		udelay(10);
+		sp7350_dsi_debug_reset_dmix_tcon_tgen(0);
+
+		/* registers were cleared by the reset: re-init display */
+		sp7350_crtc_debug_reinit(crtc);
+
+		/* enable TCON checksum */
+		value = readl(base + TCON_TCON5);
+		value |= SP7350_TCON_CHK_SUM_EN;
+		writel(value, base + TCON_TCON5);
+
+		/* set snow pattern */
+		sp7350_dmix_ptg_set(SP7350_DMIX_BIST_SNOW, 0x29f06e);
+
+		/* write the SEED values */
+		value = readl(base + DMIX_PTG_CONFIG_1);
+		value &= ~(GENMASK(25, 24) | GENMASK(23, 16));
+		value |= SP7350_DMIX_PTG_SEED1_SET(seed1_val) |
+			 SP7350_DMIX_PTG_SEED2_SET(seed2_val);
+		writel(value, base + DMIX_PTG_CONFIG_1);
+
+		pr_info("  round %d: seed1=%u seed2=%u, waiting for %d frames...\n",
+			r, seed1_val, seed2_val, SP7350_SNOW_SEED_FRAMES);
+
+		/* arm capture AFTER display reconfigured */
+		ctx->round = r;
+		ctx->frame_idx = 0;
+		smp_wmb();
+		WRITE_ONCE(ctx->active, true);
+
+		/* wait for the field-start hook to collect 5 frames */
+		for (i = 0; i < 100 && READ_ONCE(ctx->active); i++) {
+			usleep_range(2000, 5000);
+		}
+
+		if (READ_ONCE(ctx->active)) {
+			pr_info("  round %d: timeout, only %d frame(s) captured\n",
+				r, ctx->frame_idx);
+			WRITE_ONCE(ctx->active, false);
+		}
+
+		/* dump this round */
+		for (i = 0; i < ctx->frame_idx; i++)
+			pr_info("    frame %d: checksum = 0x%03lx\n", i,
+				(unsigned long)ctx->frames[r][i]);
+	}
+
+	/* unregister hook */
+	sp7350_crtc_debug_fs_hook_set(NULL);
+	drm_crtc_vblank_put(crtc);
+
+	/* compare rounds */
+	if (test_mode == 0) {
+		for (r = 1; r < SP7350_SNOW_SEED_ROUNDS; r++) {
+			for (i = 0; i < SP7350_SNOW_SEED_FRAMES; i++) {
+				if (ctx->frames[0][i] != ctx->frames[r][i]) {
+					identical = 0;
+					break;
+				}
+			}
+			if (!identical)
+				break;
+		}
+		pr_info("snow seed repeatability: %s\n",
+			identical ? "PASS (identical across rounds)" :
+				   "FAIL (checksum sequence differs)");
+	} else {
+		for (i = 0; i < SP7350_SNOW_SEED_FRAMES; i++) {
+			if (ctx->frames[0][i] != ctx->frames[1][i]) {
+				identical = 0;
+				break;
+			}
+		}
+		pr_info("snow seed validity: %s\n",
+			!identical ? "PASS (SEED change affects checksum)" :
+				    "FAIL (checksum unchanged after SEED change)");
+	}
+
+	pr_info("snow seed test done\n");
 }

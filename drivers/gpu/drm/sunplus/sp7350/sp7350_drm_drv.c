@@ -187,6 +187,17 @@ static int sp7350_drm_bind(struct device *dev)
 	 * debug/test hooks can access the display register block.
 	 */
 	sp7350_hw_validation_register(drm);
+
+	/*
+	 * Create the /proc/disp_mon debug interface. Bind is only called
+	 * once by the component framework after all components are ready,
+	 * so there is no risk of duplicate registration.
+	 */
+	sp7350_disp_mon_entry = proc_create(SP7350_MON_PROC_NAME, 0444, NULL,
+					    &sp_disp_mon_proc_ops);
+	if (!sp7350_disp_mon_entry)
+		DRM_DEV_ERROR(dev, "failed to create /proc/%s\n",
+			      SP7350_MON_PROC_NAME);
 #endif
 
 	//DRM_DEV_DEBUG_DRIVER(dev, "drm_fb_helper_remove_conflicting_framebuffers\n");
@@ -243,6 +254,11 @@ static void sp7350_drm_unbind(struct device *dev)
 
 #if defined(CONFIG_DRM_SP7350_DISP_DEBUG)
 	sp7350_hw_validation_unregister(drm);
+
+	if (sp7350_disp_mon_entry) {
+		remove_proc_entry(SP7350_MON_PROC_NAME, NULL);
+		sp7350_disp_mon_entry = NULL;
+	}
 #endif
 
 	drm_dev_unregister(drm);
@@ -289,24 +305,11 @@ static int sp7350_drm_probe(struct platform_device *pdev)
 		put_device(p);
 	}
 
-#if defined(CONFIG_DRM_SP7350_DISP_DEBUG)
-	/*
-	 * Create the /proc/disp_mon debug interface.
-	 */
-	sp7350_disp_mon_entry = proc_create(SP7350_MON_PROC_NAME, 0444, NULL,
-					    &sp_disp_mon_proc_ops);
-#endif
-
 	return component_master_add_with_match(dev, &sp7350_drm_ops, match);
 }
 
 static int sp7350_drm_remove(struct platform_device *pdev)
 {
-#if defined(CONFIG_DRM_SP7350_DISP_DEBUG)
-	if (sp7350_disp_mon_entry)
-		remove_proc_entry(SP7350_MON_PROC_NAME, NULL);
-#endif
-
 	component_master_del(&pdev->dev, &sp7350_drm_ops);
 
 	return 0;

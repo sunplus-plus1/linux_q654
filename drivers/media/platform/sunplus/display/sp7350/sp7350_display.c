@@ -849,7 +849,7 @@ static int sp7350_display_probe(struct platform_device *pdev)
 //#endif
 
 
-#if defined(CONFIG_VIDEO_SP7350_DISP_DEBUG)
+#if defined(CONFIG_VIDEO_SP7350_DISP_DEBUG) && !defined(CONFIG_DRM_SP7350)
 	/*
 	 * init debug fs
 	 */

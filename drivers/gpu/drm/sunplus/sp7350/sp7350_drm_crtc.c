@@ -9,6 +9,7 @@
 #include <linux/component.h>
 #include <linux/of_device.h>
 #include <linux/clk.h>
+#include <linux/compiler.h>
 #include <linux/reset.h>
 #include <linux/delay.h>
 
@@ -956,6 +957,46 @@ static int sp7350_rearrange_zpos(unsigned int in[], unsigned int out[], int size
 }
 #endif
 
+#if defined(CONFIG_DRM_SP7350_DISP_DEBUG)
+static void sp7350_crtc_dmix_init(struct drm_crtc *crtc);
+static void sp7350_crtc_tgen_init(struct drm_crtc *crtc);
+static void sp7350_crtc_tcon_init(struct drm_crtc *crtc);
+static void sp7350_crtc_tgen_timing_setting(struct drm_crtc *crtc,
+					    struct drm_display_mode *mode);
+static void sp7350_crtc_tcon_timing_setting(struct drm_crtc *crtc,
+					    struct drm_display_mode *mode);
+
+/*
+ * Debug hook called from the CRTC field-start IRQ handler. It is used by the
+ * disp_mon snow seed test to sample TCON_CHECKSUM on every field start so that
+ * the per-frame checksum sequence after a DMIX/TCON/TGEN reset can be recorded.
+ * Registered/unregistered by sp7350_crtc_debug_fs_hook_set().
+ */
+static void (*sp7350_crtc_debug_fs_hook)(struct drm_crtc *crtc);
+
+void sp7350_crtc_debug_fs_hook_set(void (*hook)(struct drm_crtc *crtc))
+{
+	WRITE_ONCE(sp7350_crtc_debug_fs_hook, hook);
+}
+
+/*
+ * Re-run the DMIX/TGEN/TCON initialisation that the normal DRM atomic commit
+ * path performs. Needed after a block reset (RST_B) cleared all registers so
+ * the display keeps working during the snow seed test.
+ */
+void sp7350_crtc_debug_reinit(struct drm_crtc *crtc)
+{
+	if (!crtc)
+		return;
+
+	sp7350_crtc_dmix_init(crtc);
+	sp7350_crtc_tgen_init(crtc);
+	sp7350_crtc_tcon_init(crtc);
+	sp7350_crtc_tgen_timing_setting(crtc, NULL);
+	sp7350_crtc_tcon_timing_setting(crtc, NULL);
+}
+#endif
+
 static irqreturn_t sp7350_crtc_irq_handler(int irq, void *data)
 {
 	struct sp7350_crtc *sp_crtc = data;
@@ -981,6 +1022,11 @@ static irqreturn_t sp7350_crtc_irq_handler(int irq, void *data)
 	}
 
 	drm_crtc_handle_vblank(&sp_crtc->base);
+
+#if defined(CONFIG_DRM_SP7350_DISP_DEBUG)
+	if (READ_ONCE(sp7350_crtc_debug_fs_hook))
+		sp7350_crtc_debug_fs_hook(&sp_crtc->base);
+#endif
 
 	return ret;
 }

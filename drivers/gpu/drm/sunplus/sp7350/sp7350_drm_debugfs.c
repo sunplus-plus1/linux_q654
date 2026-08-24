@@ -349,8 +349,27 @@ static void sunplus_debug_cmd_bist(char *tmpbuf)
 			sp7350_dmix_ptg_set(SP7350_DMIX_BIST_SNOW_HALF, 0x29f06e);
 		else if (!strncasecmp(tmpbuf, "snowmax", 7))
 			sp7350_dmix_ptg_set(SP7350_DMIX_BIST_SNOW_MAX, 0x29f06e);
-		else if (!strncasecmp(tmpbuf, "snow", 4))
-			sp7350_dmix_ptg_set(SP7350_DMIX_BIST_SNOW, 0x29f06e);
+		else if (!strncasecmp(tmpbuf, "snow", 4)) {
+			tmpbuf = spmon_skipspace(tmpbuf + 4);
+			if (!strncasecmp(tmpbuf, "seed_test", 9)) {
+				u32 seed1 = 0, seed2 = 0;
+				u32 test_mode = 0;
+
+				tmpbuf = spmon_skipspace(tmpbuf + 9);
+				if (!strncasecmp(tmpbuf, "consistency", 11)) {
+					test_mode = 0;
+				} else if (!strncasecmp(tmpbuf, "verify", 6)) {
+					test_mode = 1;
+					tmpbuf = spmon_skipspace(tmpbuf + 6);
+					tmpbuf = spmon_readint(tmpbuf, (int *)&seed1);
+					tmpbuf = spmon_skipspace(tmpbuf);
+					tmpbuf = spmon_readint(tmpbuf, (int *)&seed2);
+				}
+				sp7350_dmix_snow_seed_test(seed1, seed2, test_mode);
+			} else {
+				sp7350_dmix_ptg_set(SP7350_DMIX_BIST_SNOW, 0x29f06e);
+			}
+		}
 		else if (!strncasecmp(tmpbuf, "barv", 4))
 			sp7350_dmix_ptg_set(SP7350_DMIX_BIST_COLORBAR_ROT90,
 					       0x29f06e);

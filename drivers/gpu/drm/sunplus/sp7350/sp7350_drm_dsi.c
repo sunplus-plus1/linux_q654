@@ -407,6 +407,28 @@ void __iomem *sp7350_mipitx_debug_ao_moon3_get(struct drm_device *drm)
 {
 	return sp7350_debug_dsi_host ? sp7350_debug_dsi_host->ao_moon3 : NULL;
 }
+
+/*
+ * Snow SEED test support: assert/deassert the block resets of DMIX, TCON and
+ * TGEN only (indices 1/2/3 in sp7350_disp_rtsc[]). The block resets are used
+ * by the snow seed test to resynchronise the internal SEED generator, see
+ * sp7350_dmix_snow_seed_test().
+ */
+void sp7350_dsi_debug_reset_dmix_tcon_tgen(int assert)
+{
+	struct sp7350_dsi_host *host = sp7350_debug_dsi_host;
+	int i;
+
+	if (!host)
+		return;
+
+	for (i = 1; i <= 3; i++) {
+		if (assert)
+			reset_control_assert(host->disp_rstc[i]);
+		else
+			reset_control_deassert(host->disp_rstc[i]);
+	}
+}
 #endif
 
 #define sp7350_host_to_dsi(host) \
