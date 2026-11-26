@@ -41,6 +41,8 @@ struct nand_flash_dev sp_spinand_ids[] = {
 	NAND_ID("MX35LF2G14AC",      0xc2, 0x20, SZ_2K, SZ_64,  SZ_128K, SZ_256),
 	NAND_ID("MX35UF2G24AD",      0xc2, 0xa4, SZ_2K, SZ_128, SZ_128K, SZ_256),
 	NAND_ID("MX35UF4GE4AD",      0xc2, 0xb7, SZ_4K, SZ_256, SZ_256K, SZ_512),
+	NAND_ID("MX35LF4GE4AD",      0xc2, 0x37, SZ_4K, SZ_256, SZ_256K, SZ_512),
+	NAND_ID("MX35UF4G24AD",      0xc2, 0xb5, SZ_4K, SZ_256, SZ_256K, SZ_512),
 
 	/* Etron */
 	NAND_ID("EM73C044VCC-H",     0xd5, 0x22, SZ_2K, SZ_64,  SZ_128K, SZ_128),
@@ -56,6 +58,7 @@ struct nand_flash_dev sp_spinand_ids[] = {
 	/* GiGA */
 	NAND_ID("GD5F1GQ4UBYIG",     0xc8, 0xd1, SZ_2K, SZ_64,  SZ_128K, SZ_128),
 	NAND_ID("GD5F2GQ4UBYIG",     0xc8, 0xd2, SZ_2K, SZ_64,  SZ_128K, SZ_256),
+	NAND_ID("GD5F2GQ5UEYIG",     0xc8, 0x52, SZ_2K, SZ_64,  SZ_128K, SZ_256),
 	NAND_ID("GD5F4GQ4UBYIG",     0xc8, 0xd4, SZ_4K, SZ_256, SZ_256K, SZ_512),
 
 	/* ESMT */
@@ -88,6 +91,9 @@ struct nand_flash_dev sp_spinand_ids[] = {
 
 	/* Zbit */
 	NAND_ID("ZB35Q04BYIG",       0x5e, 0xa3, SZ_2K, SZ_64,  SZ_256K, SZ_512),
+
+	/* Dosilicon */
+	NAND_ID("DS35Q2GA-IB",       0xe5, 0x72, SZ_2K, SZ_64,  SZ_128K, SZ_256),
 	{NULL},
 };
 
@@ -117,6 +123,8 @@ struct sp_drv_option sp_spinand_opt[] = {
 	NAND_OPT("MX35LF2G14AC",     0xc2, 0x20, SPINAND_OPT_HAS_QE_BIT|SPINAND_OPT_HAS_TWO_PLANE),
 	NAND_OPT("MX35UF2G24AD",     0xc2, 0xa4, SPINAND_OPT_HAS_QE_BIT|SPINAND_OPT_HAS_TWO_PLANE),
 	NAND_OPT("MX35UF4GE4AD",     0xc2, 0xb7, SPINAND_OPT_HAS_QE_BIT),
+	NAND_OPT("MX35LF4GE4AD",     0xc2, 0x37, SPINAND_OPT_HAS_QE_BIT),
+	NAND_OPT("MX35UF4G24AD",     0xc2, 0xb5, SPINAND_OPT_HAS_QE_BIT|SPINAND_OPT_HAS_TWO_PLANE),
 
 	/* Etron */
 	NAND_OPT("EM73C044VCC-H",    0xd5, 0x22, SPINAND_OPT_HAS_QE_BIT),
@@ -125,13 +133,14 @@ struct sp_drv_option sp_spinand_opt[] = {
 	/* Winbond */
 	//NAND_OPT("W25N01GVxxIG",     0xef, 0xaa, SPINAND_OPT_HAS_BUF_BIT),
 	NAND_OPT("W25M02GVxxIG",     0xef, 0xab, SPINAND_OPT_HAS_BUF_BIT|SPINAND_OPT_SET_DIENUM(2)),
-	NAND_OPT("W25N02JWxxFC",     0xef, 0xbf, SPINAND_OPT_HAS_BUF_BIT),
+	NAND_OPT("W25N02JWxxFC",     0xef, 0xbf, SPINAND_OPT_HAS_BUF_BIT|SPINAND_OPT_HAS_TWO_PLANE),
 	NAND_OPT("W25N04KWxxIR",     0xef, 0xba, SPINAND_OPT_HAS_BUF_BIT),
 	NAND_OPT("W25N04KVxxIR",     0xef, 0xaa, SPINAND_OPT_HAS_BUF_BIT),
 
 	/* GiGA */
 	NAND_OPT("GD5F1GQ4UBYIG",    0xc8, 0xd1, SPINAND_OPT_HAS_QE_BIT),
 	NAND_OPT("GD5F2GQ4UBYIG",    0xc8, 0xd2, SPINAND_OPT_HAS_QE_BIT),
+	NAND_OPT("GD5F2GQ5UEYIG",    0xc8, 0x52, SPINAND_OPT_HAS_QE_BIT),
 	NAND_OPT("GD5F4GQ4UBYIG",    0xc8, 0xd4, SPINAND_OPT_HAS_QE_BIT),
 
 	/* ESMT */
@@ -164,6 +173,10 @@ struct sp_drv_option sp_spinand_opt[] = {
 
 	/* Zbit */
 	NAND_OPT("ZB35Q04BYIG",      0x5e, 0xa3, SPINAND_OPT_HAS_QE_BIT),
+
+	/* Dosilicon */
+	NAND_OPT("DS35Q2GA-IB",       0xe5, 0x72, SPINAND_OPT_HAS_QE_BIT|SPINAND_OPT_HAS_TWO_PLANE),
+
 	{NULL},
 };
 

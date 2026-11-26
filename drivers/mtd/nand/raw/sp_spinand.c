@@ -1410,6 +1410,12 @@ static int sp_spinand_probe(struct platform_device *pdev)
 		}
 	}
 
+	if (!info->type) {
+		SPINAND_LOGE("Unsupported SPI-NAND ID: 0x%08x\n", id);
+		ret = -ENODEV;
+		goto err1;
+	}
+
 	if (info->drv_options & SPINAND_OPT_HAS_TWO_PLANE)
 		info->plane_sel_mode = (0x1000<<16) | (0x40<<2) | 3;
 	else
